@@ -1,98 +1,56 @@
 # get_next_line
 
-`get_next_line` is a C function that reads and returns the next line from a file descriptor, one line at a time. This project is typically part of the curriculum at 42 schools and focuses on handling dynamic memory, buffer management, and edge cases associated with reading from a file descriptor.
+This 42 project implements `char *get_next_line(int fd)` in C to read one line of text per call from a file descriptor.
 
-## 🛠 Features
+Each call returns a heap-allocated string that includes the newline if present. A final line without a newline is returned as-is. Free each line after use. The function returns `NULL` at end of input or on a read error.
 
-- Reads from any valid file descriptor
-- Returns a line including the newline character (`\n`)
-- Handles multiple file descriptors simultaneously
-- Efficient buffer-based reading
-- Manages memory to avoid leaks
+## Build and run
 
-## 📁 Project Structure
+Tested on macOS with a POSIX C toolchain (`cc`, `make`, `ar` and `ranlib`). From the repository root, build the static library `get_next_line.a` with `make`.
 
-```
-get_next_line/
-├── get_next_line.c          # Main implementation
-├── get_next_line_utils.c    # Helper functions
-├── get_next_line.h          # Function prototypes and macros
-├── main.c                   # Test file (optional)
-├── Makefile                 # Build script
-```
-
-## 📌 Function Prototype
+Create your own `main.c` alongside the Makefile to number lines from standard input. The repository contains only the library code and build files for this example.
 
 ```c
-char *get_next_line(int fd);
-```
-
-- `fd`: The file descriptor to read from
-- Returns the next line read from the file, or `NULL` on EOF or error
-
-## 📦 Compilation
-
-To compile the project, use the provided `Makefile`:
-
-```bash
-make
-```
-
-This will generate the necessary object files and can be linked into your application.
-
-To clean up:
-
-```bash
-make clean      # Removes .o files
-make fclean     # Removes .o and executables
-make re         # Recompiles everything
-```
-
-## 🚀 Usage Example
-
-```c
-#include <fcntl.h>
-#include <stdio.h>
 #include "get_next_line.h"
+#include <stdio.h>
 
 int main(void)
 {
-    int fd = open("example.txt", O_RDONLY);
     char *line;
+    int n = 0;
 
-    while ((line = get_next_line(fd)) != NULL)
+    while ((line = get_next_line(STDIN_FILENO)) != NULL)
     {
-        printf("%s", line);
+        printf("%d: %s", ++n, line);
         free(line);
     }
-    close(fd);
     return 0;
 }
 ```
 
-## ⚙️ Buffer Size
-
-The buffer size can be defined via a macro (usually in `get_next_line.h` or passed during compilation):
-
-```c
-#define BUFFER_SIZE 42
+```console
+$ make
+$ cc -Wall -Wextra -Werror main.c get_next_line.a -o demo
+$ printf 'first\nsecond\n' | ./demo
+1: first
+2: second
 ```
 
-Or during compilation:
+`make clean` removes the object files. `make fclean` also removes the archive. Neither removes `demo`.
 
-```bash
-cc -D BUFFER_SIZE=42 ...
+## How buffering works
+
+The standard implementation reads up to **100 bytes** at a time by default. It appends chunks until it finds a newline or reaches EOF. If one read contains both lines in the example, the first call returns `first\n` and saves `second\n` through a static pointer. The next call can return that line without another read.
+
+The standard version shares one buffer across calls, so finish reading one descriptor before switching to another. To change the read size, rebuild the library and relink your program. For example, to read up to four bytes at a time, run these commands.
+
+```console
+$ make re CFLAGS="-Wall -Wextra -Werror -D BUFFER_SIZE=4"
+$ cc -Wall -Wextra -Werror main.c get_next_line.a -o demo
 ```
 
-## 📑 Notes
+## Bonus version
 
-- The function must work correctly with multiple file descriptors at the same time.
-- It must return `NULL` when there is nothing more to read (EOF).
-- Memory must be properly managed to avoid leaks.
-- Successive calls should return successive lines from the input.
+`get_next_line_bonus.c` keeps a separate static buffer for each descriptor from 0 to 1023 so interleaved reads can retain independent leftovers. Its header defaults to **1 byte** per read.
 
-## ✅ Mandatory Rules (42 School)
-
-- No use of `static` variables outside of `get_next_line.c`
-- No memory leaks
-- Must handle multiple FDs without interference
+The Makefile builds only the standard version. **The bonus version currently fails to link.** It calls `ft_strchr_gnlb`, but `get_next_line_utils_bonus.c` defines `ft_strchr` instead.
